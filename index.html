@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dify Cyberpunk Image Studio</title>
+  <style>
+    :root {
+      --bg-0: #070a12;
+      --bg-1: #0f1626;
+      --panel: rgba(13, 18, 34, 0.86);
+      --line: rgba(45, 235, 255, 0.35);
+      --neon-cyan: #2de8ff;
+      --neon-pink: #ff2ca8;
+      --neon-green: #31ff85;
+      --text-main: #d7f6ff;
+      --text-dim: #8ab7c2;
+      --danger: #ff6f8f;
+      --warn: #ffd65a;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Rajdhani", "Segoe UI", sans-serif;
+      color: var(--text-main);
+      background:
+        radial-gradient(1200px 800px at 100% -10%, rgba(255, 44, 168, 0.18), transparent 60%),
+        radial-gradient(1000px 700px at -20% 100%, rgba(45, 232, 255, 0.16), transparent 60%),
+        linear-gradient(160deg, var(--bg-0), var(--bg-1));
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(45, 232, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(45, 232, 255, 0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .scanline {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0),
+        rgba(255, 255, 255, 0) 3px,
+        rgba(255, 255, 255, 0.04) 4px
+      );
+      mix-blend-mode: soft-light;
+      opacity: 0.32;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 2;
+      width: min(1060px, calc(100% - 28px));
+      margin: 26px auto 40px;
+      animation: fadeInUp 550ms ease-out;
+    }
+
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .head {
+      margin-bottom: 14px;
+      padding: 18px 20px;
+      border: 1px solid var(--line);
+      background: linear-gradient(140deg, rgba(45, 232, 255, 0.09), rgba(255, 44, 168, 0.09));
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+    }
+
+    .head h1 {
+      margin: 0;
+      font-family: "Orbitron", "Segoe UI", sans-serif;
+      letter-spacing: 0.12em;
+      font-size: clamp(18px, 3.8vw, 30px);
+      color: var(--neon-cyan);
+      text-shadow: 0 0 12px rgba(45, 232, 255, 0.45);
+    }
+
+    .head p {
+      margin: 8px 0 0;
+      color: var(--text-dim);
+      font-size: 14px;
+      letter-spacing: 0.04em;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.06fr 0.94fr;
+      gap: 14px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--neon-cyan), transparent);
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-family: "Orbitron", "Segoe UI", sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      color: var(--neon-green);
+      text-transform: uppercase;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      color: var(--text-dim);
+      font-size: 12px;
+      margin-bottom: 5px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    textarea {
+      width: 100%;
+      border: 1px solid rgba(45, 232, 255, 0.28);
+      outline: none;
+      background: rgba(3, 8, 20, 0.72);
+      color: var(--text-main);
+      font: inherit;
+      padding: 10px 11px;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    textarea {
+      min-height: 126px;
+      resize: vertical;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 0 2px rgba(45, 232, 255, 0.16);
+    }
+
+    .inline {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .upload {
+      border: 1px dashed rgba(255, 44, 168, 0.5);
+      background: rgba(255, 44, 168, 0.05);
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+    }
+
+    .upload:hover {
+      transform: translateY(-1px);
+      border-color: var(--neon-pink);
+      background: rgba(255, 44, 168, 0.11);
+    }
+
+    .upload input {
+      display: none;
+    }
+
+    .upload small {
+      display: block;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+
+    .preview {
+      margin-top: 9px;
+      border: 1px solid rgba(45, 232, 255, 0.28);
+      max-height: 170px;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.35);
+      display: none;
+    }
+
+    .preview img {
+      width: 100%;
+      display: block;
+      object-fit: contain;
+      max-height: 170px;
+    }
+
+    .btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: linear-gradient(135deg, rgba(45, 232, 255, 0.14), rgba(255, 44, 168, 0.13));
+      color: var(--text-main);
+      padding: 11px;
+      cursor: pointer;
+      font: inherit;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 12px rgba(45, 232, 255, 0.22);
+    }
+
+    button:disabled {
+      opacity: 0.58;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .danger-btn {
+      border-color: rgba(255, 111, 143, 0.55);
+      background: rgba(255, 111, 143, 0.12);
+      color: #ffc8d4;
+    }
+
+    .status {
+      margin-top: 8px;
+      min-height: 22px;
+      color: var(--text-dim);
+      font-size: 13px;
+      letter-spacing: 0.03em;
+    }
+
+    .status.ok {
+      color: var(--neon-green);
+    }
+
+    .status.error {
+      color: var(--danger);
+    }
+
+    .result-box {
+      min-height: 260px;
+      border: 1px dashed rgba(45, 232, 255, 0.35);
+      display: grid;
+      place-items: center;
+      background: rgba(2, 6, 18, 0.5);
+      position: relative;
+    }
+
+    .result-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+      background: #030714;
+    }
+
+    .result-placeholder {
+      color: var(--text-dim);
+      text-align: center;
+      font-size: 14px;
+      padding: 12px;
+    }
+
+    details {
+      margin-top: 11px;
+      border: 1px solid rgba(255, 214, 90, 0.35);
+      background: rgba(255, 214, 90, 0.05);
+      padding: 8px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--warn);
+      font-size: 13px;
+    }
+
+    pre {
+      margin: 8px 0 0;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12px;
+      color: #d5f8ff;
+    }
+
+    .tips {
+      margin-top: 11px;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.5;
+      border-left: 2px solid rgba(45, 232, 255, 0.45);
+      padding-left: 8px;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .inline,
+      .btns {
+        grid-template-columns: 1fr;
+      }
+      .wrap {
+        width: min(1060px, calc(100% - 20px));
+      }
+    }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="scanline"></div>
+
+  <main class="wrap">
+    <section class="head">
+      <h1>DIFY CYBERPUNK IMAGE STUDIO</h1>
+      <p>输入需求和参考图，直接调用 Dify Workflow API 生成图片。页面可直接部署到 GitHub Pages。</p>
+    </section>
+
+    <section class="layout">
+      <section class="panel">
+        <h2>API & Input</h2>
+
+        <div class="field">
+          <label for="apiUrl">API URL</label>
+          <input id="apiUrl" type="text" value="https://nezha-qa-api.cn-pgcloud.com/v1/workflows/run">
+        </div>
+
+        <div class="field">
+          <label for="apiKey">API Key (不会写入代码仓库)</label>
+          <input id="apiKey" type="password" placeholder="app-xxxx...">
+        </div>
+
+        <div class="inline">
+          <div class="field">
+            <label for="userId">user</label>
+            <input id="userId" type="text" value="github-pages-user">
+          </div>
+          <div class="field">
+            <label for="responseMode">response_mode</label>
+            <input id="responseMode" type="text" value="blocking">
+          </div>
+        </div>
+
+        <div class="inline">
+          <div class="field">
+            <label for="promptKey">提示词字段名</label>
+            <input id="promptKey" type="text" value="description">
+          </div>
+          <div class="field">
+            <label for="imageKey">图片字段名</label>
+            <input id="imageKey" type="text" value="file">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="prompt">需求描述</label>
+          <textarea id="prompt" placeholder="例如：赛博朋克城市雨夜，霓虹灯，电影感构图，8k，超细节"></textarea>
+        </div>
+
+        <label class="upload" for="refImage">
+          上传参考图（可选）
+          <small id="uploadHint">点击选择图片，或拖拽到这里</small>
+          <input id="refImage" type="file" accept="image/*">
+        </label>
+        <div class="preview" id="preview"><img id="previewImg" alt="reference"></div>
+
+        <div class="btns">
+          <button id="generateBtn">Generate Image</button>
+          <button id="saveBtn">Save API Config</button>
+          <button class="danger-btn" id="clearBtn">Clear Output</button>
+          <button id="downloadBtn" disabled>Download Result</button>
+        </div>
+
+        <div class="status" id="status">等待输入...</div>
+
+        <details>
+          <summary>查看本次 API 返回原文（调试用）</summary>
+          <pre id="rawOutput">暂无输出</pre>
+        </details>
+
+        <div class="tips">
+          说明：
+          1. 如果浏览器报跨域 (CORS)，你需要在服务端做一个中转接口（推荐）或在 Dify 网关放开跨域。
+          2. 页面不会把 API Key 写死在代码里，你可点击 Save API Config 存在当前浏览器 localStorage。
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Result</h2>
+        <div class="result-box" id="resultBox">
+          <div class="result-placeholder" id="placeholder">这里会显示生成结果</div>
+          <img id="resultImg" alt="generated result">
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const refs = {
+      apiUrl: document.getElementById("apiUrl"),
+      apiKey: document.getElementById("apiKey"),
+      userId: document.getElementById("userId"),
+      responseMode: document.getElementById("responseMode"),
+      promptKey: document.getElementById("promptKey"),
+      imageKey: document.getElementById("imageKey"),
+      prompt: document.getElementById("prompt"),
+      refImage: document.getElementById("refImage"),
+      preview: document.getElementById("preview"),
+      previewImg: document.getElementById("previewImg"),
+      generateBtn: document.getElementById("generateBtn"),
+      saveBtn: document.getElementById("saveBtn"),
+      clearBtn: document.getElementById("clearBtn"),
+      downloadBtn: document.getElementById("downloadBtn"),
+      status: document.getElementById("status"),
+      rawOutput: document.getElementById("rawOutput"),
+      resultImg: document.getElementById("resultImg"),
+      placeholder: document.getElementById("placeholder"),
+      uploadHint: document.getElementById("uploadHint")
+    };
+
+    const storeKey = "dify-cyberpunk-config-v1";
+    let resultDataUrl = "";
+    let selectedFile = null;
+
+    function setStatus(text, type) {
+      refs.status.textContent = text;
+      refs.status.className = "status";
+      if (type === "ok") refs.status.classList.add("ok");
+      if (type === "error") refs.status.classList.add("error");
+    }
+
+    function loadConfig() {
+      const raw = localStorage.getItem(storeKey);
+      if (!raw) return;
+      try {
+        const cfg = JSON.parse(raw);
+        refs.apiUrl.value = cfg.apiUrl || refs.apiUrl.value;
+        refs.apiKey.value = cfg.apiKey || "";
+        refs.userId.value = cfg.userId || refs.userId.value;
+        refs.responseMode.value = cfg.responseMode || refs.responseMode.value;
+        refs.promptKey.value = cfg.promptKey || refs.promptKey.value;
+        refs.imageKey.value = cfg.imageKey || refs.imageKey.value;
+      } catch (_err) {
+        setStatus("本地配置读取失败，已忽略", "error");
+      }
+    }
+
+    function saveConfig() {
+      const cfg = {
+        apiUrl: refs.apiUrl.value.trim(),
+        apiKey: refs.apiKey.value.trim(),
+        userId: refs.userId.value.trim(),
+        responseMode: refs.responseMode.value.trim() || "blocking",
+        promptKey: refs.promptKey.value.trim() || "description",
+        imageKey: refs.imageKey.value.trim() || "file"
+      };
+      localStorage.setItem(storeKey, JSON.stringify(cfg));
+      setStatus("配置已保存到浏览器本地", "ok");
+    }
+
+    function clearOutput() {
+      resultDataUrl = "";
+      refs.resultImg.src = "";
+      refs.resultImg.style.display = "none";
+      refs.placeholder.style.display = "block";
+      refs.downloadBtn.disabled = true;
+      refs.rawOutput.textContent = "暂无输出";
+      setStatus("输出已清空", "ok");
+    }
+
+    async function updateSelectedFile(file) {
+      selectedFile = file || null;
+      if (!selectedFile) {
+        refs.preview.style.display = "none";
+        refs.uploadHint.textContent = "点击选择图片，或拖拽到这里";
+        return;
+      }
+      refs.uploadHint.textContent = "已选择: " + selectedFile.name;
+      const dataUrl = await fileToDataUrl(selectedFile);
+      refs.previewImg.src = dataUrl;
+      refs.preview.style.display = "block";
+    }
+
+    function fileToDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("读取图片失败"));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function extractUrlFromText(text) {
+      if (typeof text !== "string") return "";
+
+      // 1) Try markdown image syntax: ![](https://...)
+      const markdownMatch = text.match(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/i);
+      if (markdownMatch && markdownMatch[1]) {
+        return markdownMatch[1].trim();
+      }
+
+      // 2) Fallback: first plain URL in text
+      const urlMatch = text.match(/https?:\/\/[^\s)"'<>]+/i);
+      if (urlMatch && urlMatch[0]) {
+        return urlMatch[0].trim();
+      }
+
+      return "";
+    }
+
+    function normalizeImageCandidate(value) {
+      if (typeof value !== "string") return "";
+      const v = value.trim();
+      if (!v) return "";
+
+      // Direct image URL or data URL
+      if (v.startsWith("http://") || v.startsWith("https://") || v.startsWith("data:image")) {
+        return v;
+      }
+
+      // Long reasoning text that embeds markdown image URL
+      const urlInText = extractUrlFromText(v);
+      if (urlInText) {
+        return urlInText;
+      }
+
+      // Assume pure base64 string
+      return v;
+    }
+
+    function extractImageFromOutputs(outputs) {
+      if (!outputs || typeof outputs !== "object") return "";
+
+      const directCandidates = [
+        outputs.image,
+        outputs.output_image,
+        outputs.generated_image,
+        outputs.image_base64,
+        outputs.base64
+      ];
+
+      for (const item of directCandidates) {
+        const normalized = normalizeImageCandidate(item);
+        if (normalized) return normalized;
+      }
+
+      if (Array.isArray(outputs.images) && outputs.images.length > 0) {
+        const first = outputs.images[0];
+        if (typeof first === "string") {
+          const normalized = normalizeImageCandidate(first);
+          if (normalized) return normalized;
+        }
+        if (first && typeof first === "object") {
+          const inner = first.image || first.url || first.base64;
+          const normalized = normalizeImageCandidate(inner);
+          if (normalized) return normalized;
+        }
+      }
+
+      return "";
+    }
+
+    function toDisplayDataUrl(raw) {
+      if (!raw) return "";
+      if (raw.startsWith("data:image")) return raw;
+      if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+      return "data:image/png;base64," + raw;
+    }
+
+    async function generateImage() {
+      const apiUrl = refs.apiUrl.value.trim();
+      const apiKey = refs.apiKey.value.trim();
+      const prompt = refs.prompt.value.trim();
+      const userId = refs.userId.value.trim() || "github-pages-user";
+      const responseMode = refs.responseMode.value.trim() || "blocking";
+      const promptKey = refs.promptKey.value.trim() || "description";
+      const imageKey = refs.imageKey.value.trim() || "file";
+
+      if (!apiUrl) return setStatus("请填写 API URL", "error");
+      if (!apiKey) return setStatus("请填写 API Key", "error");
+      if (!prompt) return setStatus("请填写需求描述", "error");
+
+      refs.generateBtn.disabled = true;
+      refs.downloadBtn.disabled = true;
+      setStatus("正在调用 Dify API，请稍候...", "");
+
+      try {
+        const inputs = { [promptKey]: prompt };
+        const file = selectedFile;
+
+        if (file) {
+          const dataUrl = await fileToDataUrl(file);
+          const base64Data = dataUrl.includes(",") ? dataUrl.split(",", 2)[1] : dataUrl;
+          inputs[imageKey] = base64Data;
+        }
+
+        const payload = {
+          inputs,
+          response_mode: responseMode,
+          user: userId
+        };
+
+        const response = await fetch(apiUrl, {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + apiKey,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const text = await response.text();
+        let parsed = {};
+
+        try {
+          parsed = text ? JSON.parse(text) : {};
+        } catch (_err) {
+          parsed = { rawText: text };
+        }
+
+        refs.rawOutput.textContent = JSON.stringify(parsed, null, 2);
+
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status + " - " + (parsed.message || parsed.error || "请求失败"));
+        }
+
+        const outputs = (parsed.data && parsed.data.outputs) || {};
+        const rawImage = extractImageFromOutputs(outputs);
+
+        if (!rawImage) {
+          throw new Error("调用成功，但未在 outputs 中找到图片字段。请确认工作流输出变量名。");
+        }
+
+        resultDataUrl = toDisplayDataUrl(rawImage);
+        refs.resultImg.src = resultDataUrl;
+        refs.resultImg.style.display = "block";
+        refs.placeholder.style.display = "none";
+        refs.downloadBtn.disabled = false;
+
+        setStatus("生成成功", "ok");
+      } catch (err) {
+        setStatus("生成失败: " + (err && err.message ? err.message : String(err)), "error");
+      } finally {
+        refs.generateBtn.disabled = false;
+      }
+    }
+
+    function downloadResult() {
+      if (!resultDataUrl) return;
+      const a = document.createElement("a");
+      a.href = resultDataUrl;
+      a.download = "dify_image_" + Date.now() + ".png";
+      a.click();
+    }
+
+    refs.saveBtn.addEventListener("click", saveConfig);
+    refs.clearBtn.addEventListener("click", clearOutput);
+    refs.generateBtn.addEventListener("click", generateImage);
+    refs.downloadBtn.addEventListener("click", downloadResult);
+
+    refs.refImage.addEventListener("change", async () => {
+      const file = refs.refImage.files && refs.refImage.files[0];
+      await updateSelectedFile(file);
+    });
+
+    const uploadLabel = document.querySelector(".upload");
+
+    uploadLabel.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      uploadLabel.style.borderColor = "var(--neon-pink)";
+    });
+
+    uploadLabel.addEventListener("dragleave", () => {
+      uploadLabel.style.borderColor = "rgba(255, 44, 168, 0.5)";
+    });
+
+    uploadLabel.addEventListener("drop", (event) => {
+      event.preventDefault();
+      uploadLabel.style.borderColor = "rgba(255, 44, 168, 0.5)";
+      if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+        updateSelectedFile(event.dataTransfer.files[0]);
+      }
+    });
+
+    loadConfig();
+  </script>
+</body>
+</html>
